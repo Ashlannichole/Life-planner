@@ -1970,3 +1970,47 @@ body {
 .sticker.future {
   opacity: 0.45;
 }
+
+/* Year view */
+.year-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.year-big {
+  font-size: 1.5rem;
+}
+.year-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.year-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.year-month {
+  width: 28px;
+  flex: none;
+  font-size: 0.68rem;
+  color: var(--muted, #888);
+}
+.year-days {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(31, 1fr);
+  gap: 2px;
+}
+.px {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+.px.l1 { background: var(--accent); opacity: 0.4; }
+.px.l2 { background: var(--accent); opacity: 0.6; }
+.px.l3 { background: var(--accent); opacity: 0.8; }
+.px.l4 { background: var(--accent); opacity: 1; }
+.px.future { opacity: 0.35; }
+.px.out { opacity: 0.2; }
+.px.today { outline: 1.5px solid var(--accent); outline-offset: 1px; }

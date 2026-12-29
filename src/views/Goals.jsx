@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import GoalPicker from '../components/GoalPicker.jsx'
+import YearSheet from '../components/YearSheet.jsx'
 import { Icon, Sheet } from '../components/ui.jsx'
 import { formatShortDate } from '../lib/dates.js'
 import { MAX_ACTIVE_GOALS, goalProgress, isPaused } from '../lib/goals.js'
@@ -8,6 +9,7 @@ import { useStore } from '../store.jsx'
 export default function Goals({ onBack }) {
   const { state, today } = useStore()
   const [picking, setPicking] = useState(false)
+  const [year, setYear] = useState(null) // { goalId } when the year view is open
   const goals = state.goals || []
   const rows = goals.map((goal) => ({ goal, p: goalProgress(goal, state.tasks, today) }))
   const active = rows.filter((r) => !isPaused(r.goal) && !r.p.finished)
@@ -23,9 +25,14 @@ export default function Goals({ onBack }) {
           </button>
           <h1>Goals</h1>
         </div>
-        <button className="btn primary small" onClick={() => setPicking(true)}>
-          <Icon name="plus" /> New
-        </button>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn ghost small" onClick={() => setYear({ goalId: null })}>
+            📅 Year
+          </button>
+          <button className="btn primary small" onClick={() => setPicking(true)}>
+            <Icon name="plus" /> New
+          </button>
+        </div>
       </div>
 
       {goals.length === 0 && (
@@ -48,14 +55,14 @@ export default function Goals({ onBack }) {
       )}
 
       {active.map((r) => (
-        <GoalCard key={r.goal.id} {...r} />
+        <GoalCard key={r.goal.id} {...r} onYear={setYear} />
       ))}
 
       {paused.length > 0 && (
         <div className="stack" style={{ gap: 8 }}>
           <p className="section-title">Paused</p>
           {paused.map((r) => (
-            <GoalCard key={r.goal.id} {...r} />
+            <GoalCard key={r.goal.id} {...r} onYear={setYear} />
           ))}
         </div>
       )}
@@ -64,17 +71,18 @@ export default function Goals({ onBack }) {
         <div className="stack" style={{ gap: 8 }}>
           <p className="section-title">Finished 🎉</p>
           {finished.map((r) => (
-            <GoalCard key={r.goal.id} {...r} />
+            <GoalCard key={r.goal.id} {...r} onYear={setYear} />
           ))}
         </div>
       )}
 
       {picking && <GoalPicker onClose={() => setPicking(false)} />}
+      {year && <YearSheet goalId={year.goalId} onClose={() => setYear(null)} />}
     </div>
   )
 }
 
-function GoalCard({ goal, p }) {
+function GoalCard({ goal, p, onYear }) {
   const { actions } = useStore()
   const [menu, setMenu] = useState(false)
   const paused = isPaused(goal)
@@ -123,6 +131,14 @@ function GoalCard({ goal, p }) {
       {menu && (
         <Sheet title={goal.title} onClose={() => setMenu(false)}>
           <div className="menu">
+            <button
+              onClick={() => {
+                setMenu(false)
+                onYear({ goalId: goal.id })
+              }}
+            >
+              📅 See the year
+            </button>
             {paused ? (
               <button
                 onClick={() => {
