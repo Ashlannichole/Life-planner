@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { formatMinutes, formatShortDate } from '../lib/dates.js'
+import { goalsThisWeek } from '../lib/goals.js'
 import { plantType } from '../lib/plant.js'
 import { weeklyRecap } from '../lib/recap.js'
 import { useStore } from '../store.jsx'
@@ -10,6 +11,7 @@ export default function Recap({ onClose }) {
   const { state, today, actions } = useStore()
   const r = weeklyRecap(state, today)
   const plant = state.plant.current
+  const goals = goalsThisWeek(state, today)
 
   useEffect(() => {
     actions.updateSettings({ recapSeen: today })
@@ -48,6 +50,24 @@ export default function Recap({ onClose }) {
                 <span className="small muted">{r.activeDays === 1 ? 'day' : 'days'} you showed up</span>
               </div>
             </div>
+
+            {goals.length > 0 && (
+              <div className="card">
+                <h3>Your goals moved</h3>
+                <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+                  {goals.map(({ goal, n }) => (
+                    <div key={goal.id} className="row spread">
+                      <span>
+                        {goal.emoji} {goal.title}
+                      </span>
+                      <b>
+                        {n} {n === 1 ? 'time' : 'times'}
+                      </b>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {r.fun.length > 0 && (
               <div className="card">

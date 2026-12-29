@@ -41,7 +41,7 @@ export function mergeById(base = [], local = [], remote = []) {
 
 // Tasks and events the person deleted on purpose are remembered by id, so another
 // device's automatic edits (daily rollover counts, rescheduling) can't bring them back.
-const TOMBSTONE_LISTS = ['tasks', 'events']
+const TOMBSTONE_LISTS = ['tasks', 'events', 'goals']
 const TOMBSTONE_KEEP_MS = 120 * 24 * 60 * 60 * 1000
 
 /** Merge two "id → deleted at" maps: a deletion stays recorded once either side has it. */
@@ -124,7 +124,7 @@ function mergePlant(base, local, remote) {
   }
 }
 
-const ID_LISTS = ['tasks', 'completions', 'events', 'recipes', 'templates', 'prepTemplates', 'packingLists', 'specialDays', 'wins']
+const ID_LISTS = ['tasks', 'completions', 'events', 'recipes', 'templates', 'prepTemplates', 'packingLists', 'specialDays', 'wins', 'goals']
 const MAPS = ['pins', 'deferrals', 'dayOrder', 'mealPlan', 'energy', 'milestones', 'settings', 'holidayPlans', 'health']
 
 /** Fields kept per device and never synced. */
@@ -144,6 +144,14 @@ export function mergeState(base, local, remote) {
     out[k] = mergeById(base[k], local[k], remote[k])
     if (TOMBSTONE_LISTS.includes(k)) out[k] = out[k].filter((x) => !out.deleted[x.id])
   }
+  // Goal check-in counts from both devices are kept (the larger count per day).
+  const goalDays = new Map()
+  for (const g of [...(remote.goals || []), ...(local.goals || [])]) {
+    const cur = goalDays.get(g.id) || {}
+    for (const [d, n] of Object.entries(g.days || {})) cur[d] = Math.max(cur[d] || 0, n)
+    goalDays.set(g.id, cur)
+  }
+  out.goals = out.goals.map((g) => ({ ...g, days: goalDays.get(g.id) || g.days || {} }))
   // A one-off task that was checked off on either device stays checked off.
   const doneAt = new Map([...(remote.tasks || []), ...(local.tasks || [])].filter((t) => t.doneAt).map((t) => [t.id, t.doneAt]))
   out.tasks = out.tasks.map((t) => (!t.doneAt && doneAt.has(t.id) ? { ...t, doneAt: doneAt.get(t.id) } : t))

@@ -14,6 +14,7 @@ import HealthCard, { TodayHealthLine } from '../components/HealthCard.jsx'
 import BrainDumpSheet from '../components/BrainDumpSheet.jsx'
 import { Garland, Peekers, useDecor } from '../components/ThemeDecor.jsx'
 import { Icon, useToast } from '../components/ui.jsx'
+import { activeGoals } from '../lib/goals.js'
 import { WEEKDAY_LONG, addDays, diffDays, formatShortDate, formatTime, weekday } from '../lib/dates.js'
 import { categoryById, durationLabel } from '../lib/model.js'
 import { stageFor, stageProgress } from '../lib/plant.js'
@@ -106,6 +107,21 @@ function SortableItem({ item, label, onCheck, onOpen, leaving }) {
 // Today's list only ever reorders up and down.
 const verticalOnly = ({ transform }) => ({ ...transform, x: 0 })
 
+function GoalsLink({ onOpen }) {
+  const { state, today } = useStore()
+  const n = activeGoals(state, today).length
+  return (
+    <button className="banner" onClick={onOpen}>
+      <span style={{ fontSize: '1.6rem' }}>🎯</span>
+      <span>
+        <b>Goals</b>
+        <br />
+        <span className="muted small">{n ? `${n} in progress` : 'Pick something to grow into this year'}</span>
+      </span>
+    </button>
+  )
+}
+
 export default function Today({ onFocus, onNavigate, onRecap }) {
   const { state, schedule, today, actions } = useStore()
   const toast = useToast()
@@ -194,6 +210,7 @@ export default function Today({ onFocus, onNavigate, onRecap }) {
         </button>
       )}
 
+      <GoalsLink onOpen={() => onNavigate('goals')} />
       <Peekers theme={holidayTheme} />
       {day.bedDay && (
         <div className="card bed-card stack" style={{ gap: 8 }}>

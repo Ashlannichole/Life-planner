@@ -85,6 +85,7 @@ export function makeTask(fields = {}) {
     notBefore: null,
     onDate: null, // set by the user: do it on this day
     eventId: null,
+    goalId: null, // set when a goal created this task
     prepDaysBefore: null,
     ...fields,
   }
@@ -135,6 +136,7 @@ export function initialState() {
     version: 1,
     onboarded: false,
     tasks: [],
+    goals: [],
     deleted: {}, // ids of tasks/events deleted on purpose → when, so sync can't bring them back
     completions: [],
     history: { days: {}, tasks: {} },
