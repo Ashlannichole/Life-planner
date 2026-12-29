@@ -184,6 +184,12 @@ export function AccountForm({ onDone, onModeChange, initialMode = 'signin', auto
       )}
       {tooShort && <p className="small muted" style={{ margin: 0 }}>{tooShort}</p>}
       {error && <p className="small form-error">{error}</p>}
+      {mode === 'signin' && error && (
+        // Wrong password or an old account: offer the way out right where they're stuck.
+        <button type="button" className="btn" onClick={() => setMode('forgot')}>
+          Forgot your password? Email me a reset link
+        </button>
+      )}
       <button
         className="btn primary big"
         type="submit"

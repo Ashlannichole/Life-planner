@@ -12,6 +12,7 @@ import { BIRTHDAY_THEME, HOLIDAY_THEMES, SEASONAL_THEMES, themeFor } from './lib
 import { useStore } from './store.jsx'
 import Events from './views/Events.jsx'
 import Garden from './views/Garden.jsx'
+import Goals from './views/Goals.jsx'
 import Meals from './views/Meals.jsx'
 import Onboarding from './views/Onboarding.jsx'
 import Settings from './views/Settings.jsx'
@@ -104,6 +105,7 @@ export default function App() {
           {tab === 'meals' && <Meals />}
           {tab === 'events' && <Events />}
           {tab === 'garden' && <Garden onRecap={openRecap} />}
+          {tab === 'goals' && <Goals onBack={() => go('today')} />}
           {tab === 'settings' && <Settings onBack={() => go('today')} />}
         </main>
       </div>

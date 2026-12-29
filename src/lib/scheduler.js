@@ -7,6 +7,7 @@
 // with room — rollover without any penalty or "overdue" state.
 
 import { addDays, addMonths, diffDays, formatDay, formatMinutes, isWeekend, rangeKeys, timeToMinutes, weekday } from './dates.js'
+import { pausedGoalIds } from './goals.js'
 import { taskHistory } from './history.js'
 import { cookingMinutesByDay } from './meals.js'
 import { workoutMinutesByDay } from './workouts.js'
@@ -142,9 +143,12 @@ export function buildOccurrences(state, today, lastDay) {
     ;(byTask[c.taskId] ||= []).push(c)
   }
   const occs = []
+  const paused = pausedGoalIds(state.goals)
   for (const task of state.tasks) {
     // Composted tasks wait in the pile until the user decides what to do with them.
     if (task.compost) continue
+    // A paused goal's tasks wait quietly until the goal is resumed.
+    if (task.goalId && paused.has(task.goalId)) continue
     const base = {
       taskId: task.id,
       title: task.title,
@@ -153,6 +157,7 @@ export function buildOccurrences(state, today, lastDay) {
       category: task.category,
       preferredTime: task.preferredTime,
       eventId: task.eventId,
+      goalId: task.goalId || null,
       createdAt: task.createdAt,
       repeat: task.repeat,
     }
@@ -195,7 +200,7 @@ export function buildOccurrences(state, today, lastDay) {
     let due = lastDone ? nextDue(task, lastDone) : task.startDate || today
     // Missed repeats are not stacked up: only the current one is kept.
     if (due < today) due = today
-    for (let i = 0; due <= lastDay && i < 60; i++) {
+    for (let i = 0; due <= lastDay && due <= (task.endDate || '9999-12-31') && i < 60; i++) {
       const next = nextDue(task, due)
       occs.push({
         ...base,

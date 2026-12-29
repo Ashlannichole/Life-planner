@@ -8,6 +8,7 @@ import { findShoppingTask, groceryList, suggestMeals } from './lib/meals.js'
 import { applyMilestones } from './lib/milestones.js'
 import { applySeasonalFinds, unwater, water } from './lib/plant.js'
 import { hasPlus } from './lib/plus.js'
+import { buildGoal, goalProgress, logGoalDay } from './lib/goals.js'
 import { withDeleted } from './lib/merge.js'
 import { fitDaysBefore, makePrepTasks, reschedulePrepTasks } from './lib/prep.js'
 import { buildSchedule } from './lib/scheduler.js'
@@ -100,6 +101,32 @@ export function StoreProvider({ children }) {
         update((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id), deleted: withDeleted(s.deleted, [id]) }))
       },
 
+      // ---- goals
+      /** Create a goal from a preset or custom definition, along with the tasks that carry it into the plan. */
+      addGoal(def, options) {
+        const { goal, tasks } = buildGoal(def, today, options)
+        update((s) => ({ ...s, goals: [...(s.goals || []), goal], tasks: [...s.tasks, ...tasks] }))
+        return goal
+      },
+      pauseGoal(id) {
+        update((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, pausedAt: today } : g)) }))
+      },
+      resumeGoal(id) {
+        update((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, pausedAt: null } : g)) }))
+      },
+      /** Let a goal go. Unfinished tasks leave with it; finished ones stay in the history. */
+      deleteGoal(id) {
+        update((s) => {
+          const gone = s.tasks.filter((t) => t.goalId === id && (t.repeat !== 'none' || !t.doneAt)).map((t) => t.id)
+          return {
+            ...s,
+            goals: s.goals.filter((g) => g.id !== id),
+            tasks: s.tasks.filter((t) => !gone.includes(t.id)),
+            deleted: withDeleted(s.deleted, [id, ...gone]),
+          }
+        })
+      },
+
       /** Add picked starter-library entries, skipping any already on the list. */
       addLibraryTasks(entries) {
         const s = stateRef.current
@@ -123,6 +150,7 @@ export function StoreProvider({ children }) {
           minutes: occ.minutes,
           category: occ.category,
           eventId: occ.eventId || null,
+          goalId: occ.goalId || null,
         }
         const { plant, events } = water(s.plant, today)
         const pins = { ...s.pins }
@@ -132,6 +160,7 @@ export function StoreProvider({ children }) {
             ...s,
             plant,
             pins,
+            goals: logGoalDay(s.goals, occ.goalId, today, 1),
             completions: [...s.completions, completion],
             tasks: s.tasks.map((t) => {
               if (t.id !== occ.taskId) return t
@@ -144,7 +173,14 @@ export function StoreProvider({ children }) {
         )
         // Plus: this month's seasonal plants turn up after enough finished things.
         const seasonal = hasPlus(next) ? applySeasonalFinds(next, today) : { plant: next.plant, found: [] }
-        commit({ ...next, plant: seasonal.plant })
+        // Finishing the last step of a goal goes in the wins jar.
+        const goal = occ.goalId && next.goals.find((g) => g.id === occ.goalId)
+        const finishedGoal = goal && goal.kind === 'steps' && goalProgress(goal, next.tasks, today).finished
+        commit({
+          ...next,
+          plant: seasonal.plant,
+          wins: finishedGoal ? [...(next.wins || []), makeWin(`Finished: ${goal.title}`, today)] : next.wins,
+        })
         sound(playCheck)
         celebrate([
           ...plantEvents(events, plant),
@@ -160,6 +196,7 @@ export function StoreProvider({ children }) {
         commit({
           ...s,
           plant: unwater(s.plant),
+          goals: logGoalDay(s.goals, c.goalId, c.date, -1),
           completions: s.completions.filter((x) => x.id !== completionId),
           tasks: s.tasks.map((t) => (t.id === c.taskId && t.repeat === 'none' ? { ...t, doneAt: null } : t)),
         })
