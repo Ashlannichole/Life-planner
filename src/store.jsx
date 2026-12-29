@@ -8,6 +8,7 @@ import { findShoppingTask, groceryList, suggestMeals } from './lib/meals.js'
 import { applyMilestones } from './lib/milestones.js'
 import { applySeasonalFinds, unwater, water } from './lib/plant.js'
 import { hasPlus } from './lib/plus.js'
+import { withDeleted } from './lib/merge.js'
 import { fitDaysBefore, makePrepTasks, reschedulePrepTasks } from './lib/prep.js'
 import { buildSchedule } from './lib/scheduler.js'
 import { markOpened } from './lib/welcome.js'
@@ -96,7 +97,7 @@ export function StoreProvider({ children }) {
         update((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...fields } : t)) }))
       },
       deleteTask(id) {
-        update((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id) }))
+        update((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id), deleted: withDeleted(s.deleted, [id]) }))
       },
 
       /** Add picked starter-library entries, skipping any already on the list. */
@@ -234,14 +235,14 @@ export function StoreProvider({ children }) {
               createdAt: Date.now() + i,
             }),
           )
-          return { ...s, tasks: [...s.tasks.filter((t) => t.id !== taskId), ...created] }
+          return { ...s, tasks: [...s.tasks.filter((t) => t.id !== taskId), ...created], deleted: withDeleted(s.deleted, [taskId]) }
         })
       },
       /** Let a task go. Composting still feeds the plant a little. */
       compostDelete(taskId) {
         const s = stateRef.current
         const { plant, events } = water(s.plant, today)
-        commit({ ...s, plant, tasks: s.tasks.filter((t) => t.id !== taskId) })
+        commit({ ...s, plant, tasks: s.tasks.filter((t) => t.id !== taskId), deleted: withDeleted(s.deleted, [taskId]) })
         celebrate(plantEvents(events, plant))
       },
       setDayOrder(dayKey, keys) {
@@ -352,6 +353,7 @@ export function StoreProvider({ children }) {
           events: s.events.filter((e) => e.id !== id),
           // Unfinished prep goes with the event; finished prep stays in the history.
           tasks: s.tasks.filter((t) => t.eventId !== id || t.doneAt),
+          deleted: withDeleted(s.deleted, [id, ...s.tasks.filter((t) => t.eventId === id && !t.doneAt).map((t) => t.id)]),
         }))
       },
       addPrepTasks(event, items) {

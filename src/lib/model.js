@@ -135,6 +135,7 @@ export function initialState() {
     version: 1,
     onboarded: false,
     tasks: [],
+    deleted: {}, // ids of tasks/events deleted on purpose → when, so sync can't bring them back
     completions: [],
     history: { days: {}, tasks: {} },
     events: [],

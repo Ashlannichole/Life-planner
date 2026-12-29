@@ -39,6 +39,28 @@ export function mergeById(base = [], local = [], remote = []) {
   return out
 }
 
+// Tasks and events the person deleted on purpose are remembered by id, so another
+// device's automatic edits (daily rollover counts, rescheduling) can't bring them back.
+const TOMBSTONE_LISTS = ['tasks', 'events']
+const TOMBSTONE_KEEP_MS = 120 * 24 * 60 * 60 * 1000
+
+/** Merge two "id → deleted at" maps: a deletion stays recorded once either side has it. */
+export function mergeDeleted(...maps) {
+  const out = {}
+  for (const m of maps) for (const [id, at] of Object.entries(m || {})) out[id] = Math.max(out[id] || 0, at)
+  return out
+}
+
+/** Forget old tombstones; by then every device has long since synced the deletion. */
+export function pruneDeleted(deleted = {}, now = Date.now()) {
+  return Object.fromEntries(Object.entries(deleted).filter(([, at]) => now - at < TOMBSTONE_KEEP_MS))
+}
+
+/** Add tombstones for ids that were just deleted. */
+export function withDeleted(deleted = {}, ids, now = Date.now()) {
+  return { ...deleted, ...Object.fromEntries(ids.map((id) => [id, now])) }
+}
+
 /** Merge plain key → value objects the same way. */
 export function mergeMap(base = {}, local = {}, remote = {}) {
   const out = {}
@@ -117,7 +139,14 @@ export function syncable(state) {
 export function mergeState(base, local, remote) {
   base = base || {}
   const out = { ...remote, ...local }
-  for (const k of ID_LISTS) out[k] = mergeById(base[k], local[k], remote[k])
+  out.deleted = mergeDeleted(base.deleted, local.deleted, remote.deleted)
+  for (const k of ID_LISTS) {
+    out[k] = mergeById(base[k], local[k], remote[k])
+    if (TOMBSTONE_LISTS.includes(k)) out[k] = out[k].filter((x) => !out.deleted[x.id])
+  }
+  // A one-off task that was checked off on either device stays checked off.
+  const doneAt = new Map([...(remote.tasks || []), ...(local.tasks || [])].filter((t) => t.doneAt).map((t) => [t.id, t.doneAt]))
+  out.tasks = out.tasks.map((t) => (!t.doneAt && doneAt.has(t.id) ? { ...t, doneAt: doneAt.get(t.id) } : t))
   for (const k of MAPS) out[k] = mergeMap(base[k], local[k], remote[k])
   out.groceries = {
     checks: mergeMap(base.groceries?.checks, local.groceries?.checks, remote.groceries?.checks),
