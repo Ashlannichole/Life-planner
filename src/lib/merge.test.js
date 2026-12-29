@@ -77,3 +77,26 @@ describe('mergeState', () => {
     expect('planSnapshot' in syncable({ ...base, planSnapshot: { date: 'x', ids: [] } })).toBe(false)
   })
 })
+
+describe('deleted tasks stay deleted', () => {
+  const base = { ...initialState(), tasks: [makeTask({ title: 'Pack' })] }
+  const id = base.tasks[0].id
+
+  it('a deletion beats the other device’s automatic edit', () => {
+    const local = { ...base, tasks: [], deleted: { [id]: 1 } }
+    const remote = { ...base, tasks: [{ ...base.tasks[0], pushes: 1 }] }
+    expect(mergeState(base, local, remote).tasks).toEqual([])
+  })
+
+  it('a deletion made on the other device holds even if this one edited the task', () => {
+    const local = { ...base, tasks: [{ ...base.tasks[0], pushes: 1 }] }
+    const remote = { ...base, tasks: [], deleted: { [id]: 1 } }
+    expect(mergeState(base, local, remote).tasks).toEqual([])
+  })
+
+  it('a checked-off task stays checked off when the other device edits it', () => {
+    const local = { ...base, tasks: [{ ...base.tasks[0], pushes: 1 }] }
+    const remote = { ...base, tasks: [{ ...base.tasks[0], doneAt: '2026-12-29' }] }
+    expect(mergeState(base, local, remote).tasks[0].doneAt).toBe('2026-12-29')
+  })
+})
